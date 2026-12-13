@@ -14,7 +14,7 @@ public static class ReportWriter
         text.AppendLine($"- Scenes: {string.Join(", ", result.SceneNames)}");
         text.AppendLine($"- Date: {DateTime.Now:yyyy-MM-dd HH:mm}");
         text.AppendLine($"- Limits: {result.TriangleBudget:N0} triangles per object, {result.MaxTextureSize} px textures");
-        text.AppendLine($"- Total triangles: {result.TotalTriangles:N0}");
+        text.AppendLine($"- Total triangles: {result.TotalTriangles:N0} (scene budget {result.SceneTriangleBudget:N0})");
         text.AppendLine($"- Findings: {result.Issues.Count} ("
             + string.Join(", ", Enum.GetValues(typeof(Severity)).Cast<Severity>()
                 .Select(s => $"{result.Issues.Count(i => i.Severity == s)} {s}"))
@@ -27,7 +27,10 @@ public static class ReportWriter
             text.AppendLine($"## {issue.Severity}: {issue.Category}");
             text.AppendLine();
             text.AppendLine($"- What: {issue.Details}");
-            text.AppendLine($"- Where: {string.Join(", ", issue.Objects.Select(Issue.PathOf))}");
+            string where = issue.Objects.Count == 0
+                ? "Whole scene"
+                : string.Join(", ", issue.Objects.Select(Issue.PathOf));
+            text.AppendLine($"- Where: {where}");
             text.AppendLine($"- Why: {issue.Why}");
             text.AppendLine($"- How to fix: {issue.HowToFix}");
         }

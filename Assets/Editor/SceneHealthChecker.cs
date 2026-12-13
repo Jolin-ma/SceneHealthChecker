@@ -16,6 +16,7 @@ public class SceneHealthChecker : EditorWindow
     // Budgets, editable in the window. Defaults are a starting point for mobile / standalone XR.
     private int _triangleBudget = 10000;
     private int _maxTextureSize = 1024;
+    private int _sceneTriangleBudget = SceneScanner.Quest3SSceneTriangleBudget;
 
     private ListView _resultsList;
     private Label _summaryLabel;
@@ -39,6 +40,10 @@ public class SceneHealthChecker : EditorWindow
         var texField = new IntegerField("Max texture size (px)") { value = _maxTextureSize };
         texField.RegisterValueChangedCallback(evt => _maxTextureSize = Mathf.Max(1, evt.newValue));
         rootVisualElement.Add(texField);
+
+        var sceneField = new IntegerField("Scene triangle budget (Quest 3S)") { value = _sceneTriangleBudget };
+        sceneField.RegisterValueChangedCallback(evt => _sceneTriangleBudget = Mathf.Max(1, evt.newValue));
+        rootVisualElement.Add(sceneField);
 
         var scanButton = new Button(Scan) { text = "Scan Scene" };
         rootVisualElement.Add(scanButton);
@@ -74,7 +79,7 @@ public class SceneHealthChecker : EditorWindow
 
     private static string RowText(Issue issue)
     {
-        string where = Issue.PathOf(issue.Objects[0]);
+        string where = issue.Objects.Count == 0 ? "Whole scene" : Issue.PathOf(issue.Objects[0]);
         if (issue.Objects.Count > 1) where += $" (+{issue.Objects.Count - 1} more)";
 
         return $"{issue.Severity}: [{issue.Category}] {where}  {issue.Details}";
@@ -88,12 +93,13 @@ public class SceneHealthChecker : EditorWindow
         _resultsList.ClearSelection();
         _detailLabel.text = "";
 
-        _lastResult = SceneScanner.Scan(_triangleBudget, _maxTextureSize);
+        _lastResult = SceneScanner.Scan(_triangleBudget, _maxTextureSize, _sceneTriangleBudget);
         _issues.AddRange(_lastResult.Issues);
         _exportButton.SetEnabled(true);
 
         _summaryLabel.text = (_issues.Count == 0 ? "No issues found." : $"{_issues.Count} issue(s).")
-            + $" Triangles: {_lastResult.TotalTriangles:N0}";
+            + $" Triangles: {_lastResult.TotalTriangles:N0} of {_sceneTriangleBudget:N0}"
+            + $" ({(double)_lastResult.TotalTriangles / _sceneTriangleBudget:P0})";
         if (_lastResult.PassedChecks.Count > 0)
             _summaryLabel.text += $"\nPassed: {string.Join(", ", _lastResult.PassedChecks)}";
 

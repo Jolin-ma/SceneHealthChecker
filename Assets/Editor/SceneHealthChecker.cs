@@ -9,15 +9,6 @@ using UnityEngine.UIElements;
 // Checks: meshes over a triangle budget and oversized textures.
 public class SceneHealthChecker : EditorWindow
 {
-    // One problem found by a scan. Every check produces these, so the list UI
-    // doesn't need to know which check found what.
-    private class Issue
-    {
-        public GameObject Target;
-        public string Category;
-        public string Details;
-    }
-
     private readonly List<Issue> _issues = new List<Issue>();
 
     // Budgets, editable in the window. Defaults are a starting point for mobile / standalone XR.
@@ -61,7 +52,7 @@ public class SceneHealthChecker : EditorWindow
             {
                 Issue issue = _issues[index];
                 string name = issue.Target == null ? "(deleted)" : GetPath(issue.Target.transform);
-                ((Label)element).text = $"[{issue.Category}] {name}  {issue.Details}";
+                ((Label)element).text = $"{issue.Severity}: [{issue.Category}] {name}  {issue.Details}";
             },
             selectionType = SelectionType.Single,
             fixedItemHeight = 18
@@ -113,6 +104,7 @@ public class SceneHealthChecker : EditorWindow
         if (triangles > _triangleBudget)
             _issues.Add(new Issue
             {
+                Severity = Severity.Warning,
                 Target = go,
                 Category = "High Poly",
                 Details = $"({triangles:N0} tris, budget {_triangleBudget:N0})"
@@ -158,6 +150,7 @@ public class SceneHealthChecker : EditorWindow
                 {
                     _issues.Add(new Issue
                     {
+                        Severity = Severity.Warning,
                         Target = go,
                         Category = "Big Texture",
                         Details = $"({tex.name} {tex.width}x{tex.height}, max {_maxTextureSize})"

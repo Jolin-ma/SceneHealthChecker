@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// How urgent a finding is. Listed from most to least urgent.
+// How urgent a finding is. Listed from most to least urgent, which is also the sort order.
 public enum Severity
 {
     Critical,
@@ -13,7 +13,9 @@ public enum Severity
 public class Issue
 {
     public Severity Severity;
-    public GameObject Target;
-    public string Category;
-    public string Details;
+    public GameObject Target;   // where
+    public string Category;     // what kind of problem
+    public string Details;      // what was measured
+    public string Why;          // why it matters
+    public string HowToFix;
 }

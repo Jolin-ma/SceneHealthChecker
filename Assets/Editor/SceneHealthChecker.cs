@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -6,7 +7,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 // Editor-only tool window that scans the open scene(s) for common mobile/XR performance problems.
-// Checks: meshes over a triangle budget and oversized textures.
+// Shows what the checks find. Each check is its own class (see ISceneCheck).
 public class SceneHealthChecker : EditorWindow
 {
     private readonly List<Issue> _issues = new List<Issue>();
@@ -17,6 +18,7 @@ public class SceneHealthChecker : EditorWindow
 
     private ListView _resultsList;
     private Label _summaryLabel;
+    private Label _detailLabel;
 
     [MenuItem("Tools/Scene Health Checker")]
     public static void ShowWindow()
@@ -60,6 +62,12 @@ public class SceneHealthChecker : EditorWindow
         _resultsList.style.flexGrow = 1;
         _resultsList.selectionChanged += OnRowSelected;
         rootVisualElement.Add(_resultsList);
+
+        _detailLabel = new Label();
+        _detailLabel.style.whiteSpace = WhiteSpace.Normal;
+        _detailLabel.style.marginTop = 4;
+        _detailLabel.style.marginBottom = 4;
+        rootVisualElement.Add(_detailLabel);
     }
 
     // ---------- Scan ----------
@@ -67,7 +75,16 @@ public class SceneHealthChecker : EditorWindow
     private void Scan()
     {
         _issues.Clear();
-        long sceneTriangles = 0;
+        _resultsList.ClearSelection();
+        _detailLabel.text = "";
+
+        var polygons = new PolygonCheck(_triangleBudget);
+        ISceneCheck[] checks =
+        {
+            polygons,
+            new TextureCheck(_maxTextureSize),
+            new MissingScriptCheck()
+        };
 
         for (int i = 0; i < SceneManager.sceneCount; i++)
         {
@@ -78,86 +95,21 @@ public class SceneHealthChecker : EditorWindow
             {
                 foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
                 {
-                    GameObject go = t.gameObject;
-                    sceneTriangles += CheckTriangleBudget(go);
-                    CheckTextures(go);
+                    foreach (ISceneCheck check in checks)
+                        check.Run(t.gameObject, _issues);
                 }
             }
         }
+
+        // Most urgent first. OrderBy keeps the scan order within each severity.
+        List<Issue> sorted = _issues.OrderBy(issue => issue.Severity).ToList();
+        _issues.Clear();
+        _issues.AddRange(sorted);
 
         _summaryLabel.text = (_issues.Count == 0 ? "No issues found." : $"{_issues.Count} issue(s).")
-            + $" Triangles: {sceneTriangles:N0}";
+            + $" Triangles: {polygons.TotalTriangles:N0}";
 
         _resultsList.Rebuild();
-    }
-
-    // Returns this object's triangle count (so Scan can total the scene) and
-    // records an issue if it's over budget.
-    private long CheckTriangleBudget(GameObject go)
-    {
-        Mesh mesh = null;
-        if (go.TryGetComponent(out MeshFilter filter)) mesh = filter.sharedMesh;
-        else if (go.TryGetComponent(out SkinnedMeshRenderer skinned)) mesh = skinned.sharedMesh;
-        if (mesh == null) return 0;
-
-        long triangles = GetTriangleCount(mesh);
-        if (triangles > _triangleBudget)
-            _issues.Add(new Issue
-            {
-                Severity = Severity.Warning,
-                Target = go,
-                Category = "High Poly",
-                Details = $"({triangles:N0} tris, budget {_triangleBudget:N0})"
-            });
-        return triangles;
-    }
-
-    // Reads index counts from the submesh descriptors instead of mesh.triangles,
-    // which would allocate a copy of the whole index buffer for every mesh.
-    private static long GetTriangleCount(Mesh mesh)
-    {
-        long count = 0;
-        for (int sub = 0; sub < mesh.subMeshCount; sub++)
-        {
-            if (mesh.GetTopology(sub) == MeshTopology.Triangles)
-                count += mesh.GetIndexCount(sub) / 3;
-        }
-        return count;
-    }
-
-    // Flags any texture on this object's materials whose largest side exceeds the limit.
-    private void CheckTextures(GameObject go)
-    {
-        if (!go.TryGetComponent(out Renderer renderer)) return;
-
-        // The same texture is often in several slots (or several materials) on one object;
-        // report it once.
-        var seen = new HashSet<Texture>();
-        foreach (Material material in renderer.sharedMaterials)
-        {
-            if (material == null) continue;
-
-            // Ask the material which texture slots its shader has (_BaseMap, _BumpMap, ...)
-            // instead of hardcoding names, so this works with any shader.
-            foreach (string slot in material.GetTexturePropertyNames())
-            {
-                Texture tex = material.GetTexture(slot);
-                if (tex == null || !seen.Add(tex)) continue;
-
-                // tex.width/height are the IMPORTED size (after the import Max Size is applied).
-                int size = Mathf.Max(tex.width, tex.height);
-                if (size > _maxTextureSize)
-                {
-                    _issues.Add(new Issue
-                    {
-                        Severity = Severity.Warning,
-                        Target = go,
-                        Category = "Big Texture",
-                        Details = $"({tex.name} {tex.width}x{tex.height}, max {_maxTextureSize})"
-                    });
-                }
-            }
-        }
     }
 
     // ---------- Selection ----------
@@ -166,7 +118,11 @@ public class SceneHealthChecker : EditorWindow
     {
         foreach (object item in selectedItems)
         {
-            if (item is Issue issue && issue.Target != null)
+            if (item is not Issue issue) continue;
+
+            _detailLabel.text = $"Why: {issue.Why}\nHow to fix: {issue.HowToFix}";
+
+            if (issue.Target != null)
             {
                 Selection.activeGameObject = issue.Target;
                 EditorGUIUtility.PingObject(issue.Target);

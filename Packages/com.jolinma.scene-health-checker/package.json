@@ -1,0 +1,11 @@
+{
+  "name": "com.jolinma.scene-health-checker",
+  "version": "0.1.0",
+  "displayName": "Scene Health Checker",
+  "description": "Editor window that scans open scenes for common VR and mixed reality problems, explains each one, and exports a report. It changes nothing in your project.",
+  "unity": "6000.0",
+  "dependencies": {
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0"
+  }
+}

@@ -1,0 +1,7 @@
+{
+    "name": "SceneHealthChecker.Editor",
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
+}

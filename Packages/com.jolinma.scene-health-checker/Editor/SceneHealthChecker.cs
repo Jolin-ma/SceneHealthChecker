@@ -110,9 +110,12 @@ public class SceneHealthChecker : EditorWindow
 
     private void Export()
     {
-        // The Reports folder is ignored by Git, so a report doesn't get committed by accident.
+        // The Reports folder ignores itself, so in any project a report doesn't get
+        // committed to Git by accident.
         string folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), "Reports");
         Directory.CreateDirectory(folder);
+        string ignoreFile = Path.Combine(folder, ".gitignore");
+        if (!File.Exists(ignoreFile)) File.WriteAllText(ignoreFile, "*\n");
 
         string path = EditorUtility.SaveFilePanel("Export report", folder, "scene-health-report", "md");
         if (string.IsNullOrEmpty(path)) return;

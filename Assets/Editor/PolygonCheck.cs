@@ -6,6 +6,8 @@ public class PolygonCheck : ISceneCheck
 {
     private readonly int _triangleBudget;
 
+    public string Name => "High Poly";
+
     // Triangles in every object checked so far, for the summary line.
     public long TotalTriangles { get; private set; }
 
@@ -24,16 +26,19 @@ public class PolygonCheck : ISceneCheck
         long triangles = GetTriangleCount(mesh);
         TotalTriangles += triangles;
 
-        if (triangles > _triangleBudget)
-            issues.Add(new Issue
-            {
-                Severity = Severity.Warning,
-                Target = go,
-                Category = "High Poly",
-                Details = $"({triangles:N0} tris, budget {_triangleBudget:N0})",
-                Why = "Every triangle costs GPU time each frame, and VR draws the scene for both eyes.",
-                HowToFix = "Reduce the mesh in a 3D tool, or swap in a lower-detail version."
-            });
+        if (triangles <= _triangleBudget) return;
+
+        var issue = new Issue
+        {
+            Severity = Severity.Warning,
+            Category = Name,
+            Details = $"({triangles:N0} tris, budget {_triangleBudget:N0})",
+            Why = "Every triangle costs GPU time each frame, and VR draws the scene for both eyes.",
+            HowToFix = "Reduce the mesh in a 3D tool, or swap in a lower-detail version.",
+            Size = triangles
+        };
+        issue.Objects.Add(go);
+        issues.Add(issue);
     }
 
     // Reads index counts from the submesh descriptors instead of mesh.triangles,
